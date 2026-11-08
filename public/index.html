@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Sweet Expressions API</title>
+        <link rel="stylesheet" href="styles.css">
+    </head>
+    <body>
+        <header id="main-header">
+            <h1>Sweet Expressions API</h1>
+            <p>The server behind the Sweet Expressions cookie site</p>
+        </header>
+
+        <main>
+            <section class="intro">
+                <h2>Available Requests</h2>
+                <p>
+                    This server sends the cookie gallery data to the
+                    <a href="https://ethan-goldstein.github.io/sweet-expressions/">Sweet Expressions</a>
+                    React site. Click a request below to see what it returns.
+                </p>
+            </section>
+
+            <section class="endpoint">
+                <div class="endpoint-top">
+                    <span class="method">GET</span>
+                    <code>/api/cookies</code>
+                </div>
+                <h3>Get All Cookies</h3>
+                <p>
+                    Returns every cookie set as JSON: id, name, category,
+                    description, price, minimum order, and image file name.
+                </p>
+                <a class="button" href="api/cookies">All Cookies</a>
+            </section>
+
+            <section class="endpoint">
+                <div class="endpoint-top">
+                    <span class="method">GET</span>
+                    <code>/images/&lt;main_image&gt;</code>
+                </div>
+                <h3>Get a Cookie Image</h3>
+                <p>
+                    Each cookie's main_image is served from the images folder.
+                </p>
+                <a class="button" href="images/birthdaycookies.jpg">Example Image</a>
+            </section>
+
+            <section class="preview">
+                <h2>Live Preview</h2>
+                <p id="preview-status">Loading cookies...</p>
+                <div id="preview-list"></div>
+            </section>
+        </main>
+
+        <footer>
+            <p>Ethan Goldstein &middot; CSCE 242</p>
+        </footer>
+
+        <script>
+            //shows a small card for each cookie the api returns
+            const showPreview = async () => {
+                const status = document.getElementById("preview-status");
+                try {
+                    const response = await fetch("api/cookies");
+                    const cookies = await response.json();
+                    status.textContent = cookies.length + " cookies from /api/cookies";
+
+                    cookies.forEach((cookie) => {
+                        const card = document.createElement("div");
+                        card.classList.add("preview-card");
+
+                        const img = document.createElement("img");
+                        img.src = "images/" + cookie.main_image;
+                        img.alt = cookie.name;
+
+                        const name = document.createElement("p");
+                        name.textContent = cookie.name;
+
+                        card.append(img, name);
+                        document.getElementById("preview-list").append(card);
+                    });
+                } catch (error) {
+                    status.textContent = "Couldn't load the cookies.";
+                }
+            };
+
+            showPreview();
+        </script>
+    </body>
+</html>
