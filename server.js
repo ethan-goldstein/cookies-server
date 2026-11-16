@@ -4,6 +4,8 @@ require("dns").setServers(["8.8.8.8", "1.1.1.1"]); //my wifi's DNS can't look up
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
+const multer = require("multer");
+const Joi = require("joi");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -19,6 +21,26 @@ mongoose
   .connect(process.env.MONGODB_URI)
   .then(() => console.log("Connected to mongodb..."))
   .catch((err) => console.error("could not connect to mongodb...", err));
+
+//saves uploaded cookie pictures into public/images so they show up like the others
+//the time in front of the name keeps two uploads with the same file name from replacing each other
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, "./public/images/");
+  },
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + "-" + file.originalname.replace(/\s+/g, "-"));
+  },
+});
+
+//only lets jpg, png, and webp pictures through, up to 5MB (same rules as my form)
+const upload = multer({
+  storage: storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    cb(null, ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype));
+  },
+});
 
 //the cookies that used to be in my json file, the images are in public/images
 let cookies = [
@@ -107,6 +129,53 @@ let cookies = [
 
 app.get("/api/cookies", (req, res) => {
   res.json(cookies);
+});
+
+//adds a new cookie set from the form on my gallery page
+app.post("/api/cookies", upload.single("image"), (req, res) => {
+  const result = validateCookie(req.body);
+
+  if (result.error) {
+    res.status(400).send(result.error.details[0].message);
+    return;
+  }
+
+  if (!req.file) {
+    res.status(400).send("Please add a picture of the cookies (jpg, png, or webp).");
+    return;
+  }
+
+  //result.value has the trimmed text and min_order turned into a number
+  const cookie = {
+    _id: cookies[cookies.length - 1]._id + 1,
+    name: result.value.name,
+    category: result.value.category,
+    description: result.value.description,
+    price: result.value.price,
+    min_order: result.value.min_order,
+    main_image: req.file.filename,
+  };
+
+  cookies.push(cookie);
+  res.status(200).send(cookie);
+});
+
+//the same rules my form checks before it sends anything
+const validateCookie = (cookie) => {
+  const schema = Joi.object({
+    name: Joi.string().trim().min(3).max(40).required().label("Cookie set name"),
+    category: Joi.string().trim().min(3).max(30).required().label("Category"),
+    description: Joi.string().trim().min(10).max(200).required().label("Description"),
+    price: Joi.string().trim().min(2).max(20).required().label("Price"),
+    min_order: Joi.number().integer().min(1).max(500).required().label("Minimum order"),
+  });
+
+  return schema.validate(cookie);
+};
+
+//if a picture is over 5MB multer throws an error, this sends it back as a normal message
+app.use((err, req, res, next) => {
+  res.status(400).send(err.code === "LIMIT_FILE_SIZE" ? "The picture has to be 5MB or smaller." : err.message);
 });
 
 app.listen(PORT, () => {
