@@ -127,6 +127,9 @@ let cookies = [
   },
 ];
 
+//id for the next new cookie, so a deleted cookie's id never gets reused
+let nextId = cookies.length + 1;
+
 app.get("/api/cookies", (req, res) => {
   res.json(cookies);
 });
@@ -147,7 +150,7 @@ app.post("/api/cookies", upload.single("image"), (req, res) => {
 
   //result.value has the trimmed text and min_order turned into a number
   const cookie = {
-    _id: cookies[cookies.length - 1]._id + 1,
+    _id: nextId++,
     name: result.value.name,
     category: result.value.category,
     description: result.value.description,
@@ -157,6 +160,49 @@ app.post("/api/cookies", upload.single("image"), (req, res) => {
   };
 
   cookies.push(cookie);
+  res.status(200).send(cookie);
+});
+
+//edits a cookie set, the picture is optional here since it already has one
+app.put("/api/cookies/:id", upload.single("image"), (req, res) => {
+  const cookie = cookies.find((c) => c._id === parseInt(req.params.id));
+
+  if (!cookie) {
+    res.status(404).send("That cookie set isn't in the gallery anymore.");
+    return;
+  }
+
+  const result = validateCookie(req.body);
+
+  if (result.error) {
+    res.status(400).send(result.error.details[0].message);
+    return;
+  }
+
+  cookie.name = result.value.name;
+  cookie.category = result.value.category;
+  cookie.description = result.value.description;
+  cookie.price = result.value.price;
+  cookie.min_order = result.value.min_order;
+
+  //only swap the picture if they picked a new one
+  if (req.file) {
+    cookie.main_image = req.file.filename;
+  }
+
+  res.status(200).send(cookie);
+});
+
+//removes a cookie set from the gallery
+app.delete("/api/cookies/:id", (req, res) => {
+  const cookie = cookies.find((c) => c._id === parseInt(req.params.id));
+
+  if (!cookie) {
+    res.status(404).send("That cookie set isn't in the gallery anymore.");
+    return;
+  }
+
+  cookies.splice(cookies.indexOf(cookie), 1);
   res.status(200).send(cookie);
 });
 
